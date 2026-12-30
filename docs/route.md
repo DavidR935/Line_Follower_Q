@@ -22,7 +22,8 @@ It learns with tabular Q-learning: a table with one row per situation and one co
 - The line is lost when the middle of the bar is more than 8 cm from it. An attempt ends there, or after 500 steps.
 - Every attempt starts on the tape, up to 1.5 cm to one side and turned up to 0.2 radians.
 - The table has 32 rows (situations) and 3 columns (actions) and starts full of zeros. After every step one number is corrected with ALPHA = 0.1 and GAMMA = 0.95. When the line is lost, the future counts as 0.
-- It is trained on some tracks and measured on different ones.
+- It is trained on 4 tracks and measured on 50 different ones, without exploring.
+- A training is 30 attempts. Exploring starts at 1 (everything at random), goes down in a straight line during the first 60% of the attempts and stays at 0.01. We chose 30 after seeing that the robot already follows the line after about 6.
 - We publish the numbers that come out of this code, with fixed seeds.
 - Reward values, speeds and the number of attempts are decided in their own stage and written here when they are.
 
