@@ -14,6 +14,7 @@ It learns with tabular Q-learning: a table with one row per situation and one co
 
 - Python with NumPy; Matplotlib only for drawing; pytest for the checks.
 - Distances in centimeters. The track is a closed line: a circle of radius 60 plus three waves. The tape is 2 cm wide.
+- The robot has two wheels 10 cm apart and no steering: it turns by spinning one wheel faster than the other. Speeds are in cm per second and one step lasts 0.05 seconds.
 - The robot sees 5 sensors of 0 or 1, so at most 32 situations.
 - It is trained on some tracks and measured on different ones.
 - We publish the numbers that come out of this code, with fixed seeds.
