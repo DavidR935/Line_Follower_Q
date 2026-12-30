@@ -51,12 +51,23 @@ def distance_to_segment(p, a, b):
 
 
 def distance_to_line(p, line):
-    """Shortest distance from point `p` to the whole closed line."""
+    """Shortest distance from point `p` to the whole closed line.
+
+    These are the steps of `distance_to_segment`, done for all the segments
+    at once so it is fast enough to train with. A test checks that both give
+    the same answer.
+    """
     # np.roll shifts the points by one, so each point is paired with the next
     # and the last one is paired with the first: that closes the line.
-    starts = line
-    ends = np.roll(line, -1, axis=0)
-    return min(distance_to_segment(p, a, b) for a, b in zip(starts, ends))
+    a = line
+    b = np.roll(line, -1, axis=0)
+    ab = b - a
+    ap = p - a
+    # One t per segment: the dot products are taken row by row.
+    t = np.sum(ap * ab, axis=1) / np.sum(ab * ab, axis=1)
+    t = np.clip(t, 0, 1)
+    closest = a + t[:, None] * ab
+    return float(np.min(np.linalg.norm(p - closest, axis=1)))
 
 
 def on_line(p, line, half_width=LINE_HALF_WIDTH):

@@ -17,6 +17,10 @@ It learns with tabular Q-learning: a table with one row per situation and one co
 - The robot has two wheels 10 cm apart and no steering: it turns by spinning one wheel faster than the other. Speeds are in cm per second and one step lasts 0.05 seconds.
 - The robot sees 5 sensors of 0 or 1, so at most 32 situations. The bar is 6 cm in front of the center and the sensors are 1.5 cm apart.
 - The 5 readings are read as a binary number, left to right, and that number is the situation: 00100 is situation 4.
+- The robot has 3 actions, as (left wheel, right wheel) in cm per second: turn left (8, 20), go straight (20, 20) and turn right (20, 8).
+- Reward for each step: 1 if the middle sensor sees the tape, 0 if it does not, and -10 if the line is lost.
+- The line is lost when the middle of the bar is more than 8 cm from it. An attempt ends there, or after 500 steps.
+- Every attempt starts on the tape, up to 1.5 cm to one side and turned up to 0.2 radians.
 - It is trained on some tracks and measured on different ones.
 - We publish the numbers that come out of this code, with fixed seeds.
 - Reward values, speeds and the number of attempts are decided in their own stage and written here when they are.
