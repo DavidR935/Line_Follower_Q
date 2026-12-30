@@ -110,6 +110,8 @@ s = s2
 ## Run it
 
 ```powershell
+git clone https://github.com/DavidR935/Line_Follower_Q.git
+cd Line_Follower_Q
 py -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
