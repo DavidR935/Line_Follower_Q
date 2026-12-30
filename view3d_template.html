@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line follower: the robot in 3D</title>
+<!--
+  Template of the 3D scene. `view3d.py` copies this file to outputs/robot3d.html
+  and puts the recorded laps where the DATA constant is declared. Nothing in the scene is
+  simulated here: the robot repeats, step by step, what the Python code did.
+-->
+<style>
+  :root {
+    --page: #0f0f0f;
+    --light: #f2efe6;
+    --cream: #f6f3ec;
+    --dim: #8a877d;
+    --accent: #d1450c;
+    --accent-soft: #f0703a;
+    --panel: rgba(15, 15, 15, 0.8);
+    --edge: rgba(242, 239, 230, 0.14);
+    --display: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+    --mono: Consolas, "SF Mono", Menlo, monospace;
+    --text: "Segoe UI", system-ui, sans-serif;
+    --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 32px;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--page); color: var(--light); font-family: var(--text); overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+
+  /* Two rows of panels, one along the top and one along the bottom. They wrap
+     instead of covering each other when the window is narrow. */
+  .dock { position: fixed; left: var(--s4); right: var(--s4); display: flex; justify-content: space-between; gap: var(--s3); pointer-events: none; }
+  .dock.top { top: var(--s4); align-items: flex-start; flex-wrap: wrap; }
+  .dock.bottom { bottom: var(--s4); align-items: flex-start; flex-wrap: wrap-reverse; }  /* wrap-reverse turns the row over: flex-start is the bottom */
+  .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); padding: var(--s3); backdrop-filter: blur(6px); pointer-events: auto; }
+
+  header h1 { margin: var(--s2) 0 0; font: 400 36px/1 var(--display); color: var(--accent); letter-spacing: 0.01em; }
+  header p { margin: var(--s2) 0 0; font-size: 13px; line-height: 1.5; color: var(--light); max-width: 36ch; }
+  header.panel { pointer-events: none; }
+
+  .controls { display: grid; gap: var(--s3); }
+  .group { display: grid; gap: var(--s2); }
+  .buttons { display: flex; gap: var(--s1); }
+  button { font: 12px var(--mono); color: var(--light); background: transparent; border: 1px solid var(--edge); border-radius: 6px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--dim); }
+  button:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .note { font: 11px var(--mono); color: var(--dim); min-height: 1.2em; }
+
+  /* What each robot sees and the row of its table. Fixed width, so the panel
+     does not change size while the robot runs. */
+  .brain { display: grid; gap: var(--s3); width: 340px; max-width: 100%; }
+  .robot { display: grid; gap: var(--s2); }
+  .robot + .robot { border-top: 1px solid var(--edge); padding-top: var(--s3); }
+  .who { display: flex; align-items: center; gap: var(--s2); }
+  .chip { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .sees { display: flex; align-items: center; gap: var(--s2); }
+  .sensor { width: 16px; height: 16px; border-radius: 50%; background: #55524b; }
+  .sensor.on { background: var(--accent); box-shadow: 0 0 10px var(--accent-soft); }
+  .bits { font: 15px var(--mono); margin-left: var(--s2); }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s1); }
+  .cell { border: 1px solid var(--edge); border-radius: 6px; padding: 6px var(--s2); text-align: center; }
+  .cell b { display: block; font: 400 20px/1.1 var(--display); letter-spacing: 0.02em; }
+  .cell span { font: 10px var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
+  .cell.best { background: var(--accent); border-color: var(--accent); }
+  .cell.best span { color: #fff; }
+
+  .numbers { display: grid; gap: var(--s3); text-align: right; min-width: 230px; }
+  .clock { font: 400 56px/1 var(--display); letter-spacing: 0.01em; margin-top: var(--s1); }
+  .numbers.two .clock { font-size: 36px; }
+  .numbers .who { justify-content: flex-end; }
+  .numbers p { margin: var(--s1) 0 0; font: 12px/1.6 var(--mono); color: var(--dim); }
+  .lap + .lap { border-top: 1px solid var(--edge); padding-top: var(--s3); }
+
+  #offline { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: var(--s5); font-size: 15px; }
+  @media (max-width: 900px) {
+    .dock { left: var(--s3); right: var(--s3); gap: var(--s2); }
+    .dock.top { top: var(--s3); }
+    .dock.bottom { bottom: var(--s3); }
+    .panel { padding: 12px; }
+    header h1 { font-size: 24px; }
+    header p { display: none; }
+    .controls { gap: var(--s2); }
+    .clock { font-size: 40px; }
+    .numbers.two .clock { font-size: 28px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="scene" aria-label="3D view of the robot following the line"></canvas>
+
+<div class="dock top">
+  <header class="panel">
+    <div class="label">Line follower · tabular Q-learning</div>
+    <h1>THE ROBOT, UP CLOSE</h1>
+    <p id="intro"></p>
+  </header>
+  <nav class="panel controls" aria-label="Controls">
+    <div class="group"><div class="label">Robot</div><div class="buttons" id="robots"></div></div>
+    <div class="group"><div class="label">Camera</div><div class="buttons" id="cameras"></div><div class="note" id="hint"></div></div>
+    <div class="group"><div class="label">Speed</div><div class="buttons" id="speeds"></div></div>
+  </nav>
+</div>
+
+<div class="dock bottom">
+  <section class="panel brain" id="brain" aria-label="What each robot sees"></section>
+  <section class="panel numbers" id="numbers" aria-label="Lap numbers"></section>
+</div>
+
+<div id="offline">This page loads the 3D library three.js from the internet.<br>Connect and open it again.</div>
+
+<script>
+  // If the 3D library could not be loaded, say so instead of showing a black page.
+  setTimeout(() => { if (!window.sceneReady) document.getElementById('offline').style.display = 'grid'; }, 6000);
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const DATA = __DATA__;
+const DT = DATA.dt;
+const ACTION_NAMES = ['left', 'straight', 'right'];
+const COLOR = { page: 0x0f0f0f, ink: 0x1c1c1c, cream: 0xf6f3ec, light: 0xfdfcf8, check: 0xefebdf, edge: 0xd8d4c7, accent: 0xd1450c, gray: 0x8c8878, tire: 0x121212, metal: 0xb9b6ad, off: 0x5a574f };
+
+// The simulation uses x to the right and y up on the page; here y is height,
+// so a point (x, y) of the track goes to (x, height, -y).
+const at = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
+
+// ---------- scene ----------
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(COLOR.page);
+scene.fog = new THREE.Fog(COLOR.page, 320, 900);
+const camera = new THREE.PerspectiveCamera(36, 1, 1, 2000);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3833, 1.15));
+const sun = new THREE.DirectionalLight(0xffffff, 2.1);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 400 });
+sun.shadow.bias = -0.0006;
+scene.add(sun, sun.target);
+const SUN_OFFSET = new THREE.Vector3(55, 130, 40);
+
+// ---------- the board and the tape ----------
+const xs = DATA.track.map(p => p[0]), ys = DATA.track.map(p => p[1]);
+const centre = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+const boardSize = Math.ceil((Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) + 40) / 20) * 20;
+
+function checkerTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fdfcf8'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#efebdf'; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(boardSize / 20, boardSize / 20);  // squares of 10 cm
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+const board = new THREE.Mesh(
+  new THREE.BoxGeometry(boardSize, 3, boardSize),
+  [COLOR.edge, COLOR.edge, null, COLOR.edge, COLOR.edge, COLOR.edge].map(c =>
+    c === null ? new THREE.MeshStandardMaterial({ map: checkerTexture(), roughness: 0.9 }) : new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
+board.position.copy(at(centre[0], centre[1], -1.5));
+board.receiveShadow = true;
+scene.add(board);
+
+// A flat strip between two lists of points, at a small height over the board.
+function strip(left, right, height, closed) {
+  const v = [];
+  const n = left.length, last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const j = (i + 1) % n;
+    const a = at(...left[i], height), b = at(...right[i], height), c = at(...left[j], height), d = at(...right[j], height);
+    v.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, b.x, b.y, b.z, d.x, d.y, d.z, c.x, c.y, c.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const flat = color => new THREE.MeshStandardMaterial({ color, roughness: 0.85, side: THREE.DoubleSide });
+const tape = new THREE.Mesh(strip(DATA.inner, DATA.outer, 0.02, true), flat(COLOR.ink));
+tape.receiveShadow = true;
+scene.add(tape);
+
+// The start line, across the tape at the first point of the track.
+{
+  const [p, q] = DATA.track;
+  const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const along = [(q[0] - p[0]) / len, (q[1] - p[1]) / len], across = [-along[1], along[0]];
+  const side = k => [[p[0] + across[0] * k - along[0] * 0.5, p[1] + across[1] * k - along[1] * 0.5], [p[0] + across[0] * k + along[0] * 0.5, p[1] + across[1] * k + along[1] * 0.5]];
+  const a = side(-6), b = side(6);
+  const line = new THREE.Mesh(strip([a[0], b[0]], [a[1], b[1]], 0.03, false), flat(COLOR.accent));
+  scene.add(line);
+}
+
+// ---------- the robot ----------
+// Sizes in cm. The origin is on the floor, halfway between the two wheels,
+// which is the point the simulation calls (x, y). It looks along +x.
+const WHEEL_RADIUS = 3.3;
+
+function roundedPlate(x0, x1, halfWidth, radius, thickness) {
+  const s = new THREE.Shape();
+  s.moveTo(x0 + radius, -halfWidth);
+  s.lineTo(x1 - radius, -halfWidth); s.quadraticCurveTo(x1, -halfWidth, x1, -halfWidth + radius);
+  s.lineTo(x1, halfWidth - radius); s.quadraticCurveTo(x1, halfWidth, x1 - radius, halfWidth);
+  s.lineTo(x0 + radius, halfWidth); s.quadraticCurveTo(x0, halfWidth, x0, halfWidth - radius);
+  s.lineTo(x0, -halfWidth + radius); s.quadraticCurveTo(x0, -halfWidth, x0 + radius, -halfWidth);
+  const g = new THREE.ExtrudeGeometry(s, { depth: thickness, bevelEnabled: false, curveSegments: 8 });
+  g.rotateX(-Math.PI / 2);  // lay it flat: the thickness goes up
+  return g;
+}
+
+function buildRobot(deckColor) {
+  const group = new THREE.Group();
+  const mat = (color, roughness = 0.6, metalness = 0.05) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const add = (geometry, material, x = 0, y = 0, z = 0, parent = group) => {
+    const m = new THREE.Mesh(geometry, material);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const ink = mat(COLOR.ink, 0.5, 0.15), dark = mat(0x2a2926, 0.7), metal = mat(COLOR.metal, 0.35, 0.7), deck = mat(deckColor, 0.55);
+
+  // Lower plate, between the wheels, reaching forward to hold the sensor bar.
+  add(roundedPlate(-5.5, DATA.sensorAhead + 1.2, 3.5, 1.2, 0.3), ink, 0, 1.7, 0);
+
+  // Wheels: DATA.wheelBase apart. Left of the robot is -z here.
+  const wheels = [-1, 1].map(side => {
+    const wheel = new THREE.Group();
+    wheel.position.set(0, WHEEL_RADIUS, side * DATA.wheelBase / 2);
+    group.add(wheel);
+    const tyre = new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, 2.4, 48); tyre.rotateX(Math.PI / 2);
+    add(tyre, mat(COLOR.tire, 0.95), 0, 0, 0, wheel);
+    const hub = new THREE.CylinderGeometry(WHEEL_RADIUS * 0.66, WHEEL_RADIUS * 0.66, 2.5, 32); hub.rotateX(Math.PI / 2);
+    add(hub, mat(COLOR.cream, 0.6), 0, 0, 0, wheel);
+    // Two bars across the hub, so that the turning of the wheel can be seen.
+    add(new THREE.BoxGeometry(WHEEL_RADIUS * 1.25, 0.55, 2.56), ink, 0, 0, 0, wheel);
+    add(new THREE.BoxGeometry(0.55, WHEEL_RADIUS * 1.25, 2.56), ink, 0, 0, 0, wheel);
+    // The motor, between the wheel and the middle of the robot.
+    add(new THREE.BoxGeometry(6.2, 2.1, 1.9), dark, -2.2, 3.05, side * 2.45);
+    return wheel;
+  });
+
+  // A ball at the back, the third point of support.
+  add(new THREE.SphereGeometry(0.85, 20, 14), metal, -4.3, 0.85, 0);
+  add(new THREE.CylinderGeometry(0.95, 0.95, 0.5, 20), dark, -4.3, 1.5, 0);
+
+  // Upper deck on four posts, with the battery and the board.
+  for (const [x, z] of [[-4.6, -2.7], [-4.6, 2.7], [3.6, -2.7], [3.6, 2.7]]) add(new THREE.CylinderGeometry(0.22, 0.22, 2.4, 10), metal, x, 3.2, z);
+  add(roundedPlate(-5.5, 4.6, 3.5, 1.2, 0.3), deck, 0, 4.4, 0);
+  add(new THREE.BoxGeometry(3.6, 1.5, 5.2), mat(0x3a3935, 0.8), -3.2, 5.45, 0);     // battery
+  add(new THREE.BoxGeometry(4.8, 0.18, 2.6), mat(0x16302a, 0.6), 2.0, 4.8, 0);      // board
+  add(new THREE.BoxGeometry(1.7, 0.32, 1.5), metal, 3.0, 5.05, 0);                  // its radio module
+  add(new THREE.BoxGeometry(4.4, 0.28, 0.24), ink, 2.0, 5.03, -1.15);               // pin rows
+  add(new THREE.BoxGeometry(4.4, 0.28, 0.24), ink, 2.0, 5.03, 1.15);
+
+  // The sensor bar: DATA.sensorAhead in front of the wheels, close to the floor.
+  const offsets = DATA.sensorOffsets, span = offsets[offsets.length - 1] - offsets[0];
+  add(new THREE.BoxGeometry(1.5, 0.16, span + 2.2), mat(0x16302a, 0.6), DATA.sensorAhead, 0.95, 0);
+  for (const z of [-2.2, 2.2]) add(new THREE.CylinderGeometry(0.16, 0.16, 0.9, 8), metal, DATA.sensorAhead, 1.4, z);
+  const leds = [], spots = [];
+  for (const offset of offsets) {
+    add(new THREE.BoxGeometry(0.6, 0.45, 0.8), ink, DATA.sensorAhead, 0.66, offset);          // the sensor, looking down
+    const led = add(new THREE.SphereGeometry(0.3, 14, 10), new THREE.MeshStandardMaterial({ color: COLOR.off, roughness: 0.4 }), DATA.sensorAhead, 1.15, offset);
+    led.castShadow = false;
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(0.46, 24), new THREE.MeshBasicMaterial({ color: COLOR.gray, transparent: true, opacity: 0.9 }));
+    spot.rotation.x = -Math.PI / 2;
+    spot.position.set(DATA.sensorAhead, 0.07, offset);
+    group.add(spot);
+    leds.push(led); spots.push(spot);
+  }
+  scene.add(group);
+  return { group, wheels, leds, spots };
+}
+
+// ---------- one runner per recorded lap ----------
+class Runner {
+  constructor(run, deckColor) {
+    this.run = run;
+    this.steps = run.actions.length;
+    this.robot = buildRobot(deckColor);
+    // How many straight steps there are up to each step, for the live share.
+    this.straightSoFar = [0];
+    for (const a of run.actions) this.straightSoFar.push(this.straightSoFar[this.straightSoFar.length - 1] + (a === DATA.straight ? 1 : 0));
+    // The path on the floor: one short piece per step, orange if it went straight.
+    const v = [], c = [];
+    const orange = new THREE.Color(COLOR.accent), gray = new THREE.Color(COLOR.gray);
+    for (let i = 0; i < this.steps; i++) {
+      const [x0, y0] = run.poses[i], [x1, y1] = run.poses[i + 1];
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len * 0.55, ny = (x1 - x0) / len * 0.55;
+      const q = [at(x0 + nx, y0 + ny, 0.045), at(x0 - nx, y0 - ny, 0.045), at(x1 + nx, y1 + ny, 0.045), at(x1 - nx, y1 - ny, 0.045)];
+      for (const k of [0, 1, 2, 1, 3, 2]) { v.push(q[k].x, q[k].y, q[k].z); const col = run.actions[i] === DATA.straight ? orange : gray; c.push(col.r, col.g, col.b); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    this.trail = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    this.trail.frustumCulled = false;
+    scene.add(this.trail);
+    this.position = new THREE.Vector3();
+    this.heading = 0;
+    this.place(0, 0);
+  }
+
+  // Puts the robot where it was at simulated second `seconds`.
+  place(seconds, elapsed) {
+    const exact = Math.min(seconds / DT, this.steps);
+    const i = Math.min(Math.floor(exact), this.steps - 1), part = exact - i;
+    const a = this.run.poses[i], b = this.run.poses[i + 1];
+    this.position.copy(at(a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part));
+    this.heading = a[2] + (b[2] - a[2]) * part;
+    this.robot.group.position.copy(this.position);
+    this.robot.group.rotation.y = this.heading;
+    this.step = i;
+    this.done = exact >= this.steps;
+    this.trail.geometry.setDrawRange(0, 6 * Math.floor(exact));
+
+    const s = this.run.situations[i];
+    this.readings = this.robot.leds.map((_, k) => (s >> (this.robot.leds.length - 1 - k)) & 1);
+    this.readings.forEach((on, k) => {
+      const led = this.robot.leds[k].material;
+      led.color.setHex(on ? COLOR.accent : COLOR.off);
+      led.emissive.setHex(on ? COLOR.accent : 0x000000);
+      led.emissiveIntensity = on ? 1.6 : 0;
+      this.robot.spots[k].material.color.setHex(on ? COLOR.accent : COLOR.gray);
+    });
+    if (!this.done) {
+      const speeds = DATA.wheelSpeeds[this.run.actions[i]];
+      this.robot.wheels.forEach((wheel, k) => { wheel.rotation.z -= speeds[k] / WHEEL_RADIUS * elapsed; });
+    }
+  }
+
+  show(robotVisible, trailVisible) {
+    this.robot.group.visible = robotVisible;
+    this.trail.visible = trailVisible;
+  }
+}
+
+const runners = DATA.runs.map(run => new Runner(run, run.bonus ? COLOR.accent : COLOR.cream));
+
+// ---------- controls ----------
+const state = { robot: 1, camera: 'follow', speed: 1, seconds: 0, hold: 0 };
+const focus = () => runners[state.robot === 'both' ? 1 : state.robot];
+
+function buttons(id, options, key, onChange) {
+  const box = document.getElementById(id);
+  for (const [value, text] of options) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.addEventListener('click', () => { state[key] = value; refresh(); onChange && onChange(); });
+    b.dataset.value = String(value);
+    box.append(b);
+  }
+  const refresh = () => { for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.value === String(state[key]))); };
+  refresh();
+}
+const restart = () => { state.seconds = 0; state.hold = 0; applyRobots(); };
+buttons('robots', [...DATA.runs.map((run, i) => [i, run.name]), ['both', 'Both']], 'robot', restart);
+buttons('cameras', [['follow', 'Follow'], ['behind', 'Behind'], ['above', 'From above']], 'camera', () => enterCamera());
+buttons('speeds', [[0, 'Pause'], [1, '1×'], [2, '2×'], [4, '4×']], 'speed');
+
+function applyRobots() {
+  runners.forEach((r, i) => {
+    const mine = state.robot === 'both' || state.robot === i;
+    r.show(mine, r === focus());
+  });
+  buildViews();
+}
+
+const orbit = new OrbitControls(camera, canvas);
+orbit.enableDamping = true;
+orbit.minDistance = 18;
+orbit.maxDistance = 420;
+orbit.maxPolarAngle = Math.PI / 2 - 0.04;
+
+function enterCamera() {
+  const p = focus().position;
+  orbit.enabled = state.camera === 'follow';
+  document.getElementById('hint').textContent = orbit.enabled ? 'drag to look around · scroll to zoom' : '';
+  if (state.camera === 'follow') {
+    orbit.target.copy(p).setY(3);
+    const h = focus().heading;
+    camera.position.set(p.x + Math.cos(h) * 34 + Math.sin(h) * 26, 25, p.z - Math.sin(h) * 34 + Math.cos(h) * 26);
+  } else if (state.camera === 'above') {
+    const c = at(centre[0], centre[1]);
+    const fit = boardSize / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.min(1, camera.aspect);
+    camera.position.set(c.x, fit * 1.04, c.z + 0.01);
+    camera.lookAt(c);
+  }
+}
+
+// ---------- the panels ----------
+// One block per robot on screen: with "Both" there are two, so each robot has
+// its own sensors, its own row of the table and its own clock.
+const el = id => document.getElementById(id);
+const make = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
+el('intro').textContent = `The sizes of the simulation: wheels ${DATA.wheelBase} cm apart, five sensors ${DATA.sensorAhead} cm ahead, on tape ${2 * DATA.tapeHalfWidth} cm wide. It repeats a real lap.`;
+
+let views = [];
+function buildViews() {
+  const visible = runners.filter(r => r.robot.group.visible);
+  el('brain').replaceChildren();
+  el('numbers').replaceChildren();
+  el('numbers').classList.toggle('two', visible.length > 1);
+  views = visible.map(r => {
+    const colour = r.run.bonus ? 'var(--accent)' : 'var(--cream)';
+    const chip = () => { const c = make('span', 'chip'); c.style.background = colour; return c; };
+
+    const block = make('div', 'robot');
+    const who = make('div', 'who');
+    who.append(chip(), make('span', 'label', `${r.run.name} sees · its left to its right`));
+    const sees = make('div', 'sees');
+    const dots = DATA.sensorOffsets.map(() => make('div', 'sensor'));
+    const bits = make('div', 'bits');
+    sees.append(...dots, bits);
+    const rowLabel = make('div', 'label');
+    const row = make('div', 'row');
+    const cells = ACTION_NAMES.map(name => {
+      const cell = make('div', 'cell'), value = make('b');
+      cell.append(value, make('span', '', name));
+      row.append(cell);
+      return { cell, value };
+    });
+    const note = make('div', 'note');
+    block.append(who, sees, rowLabel, row, note);
+    el('brain').append(block);
+
+    const lap = make('div', 'lap');
+    const lapWho = make('div', 'who');
+    const lapLabel = make('span', 'label');
+    lapWho.append(lapLabel, chip());
+    const time = make('div', 'clock');
+    time.style.color = colour;
+    const facts = make('p');
+    lap.append(lapWho, time, facts);
+    el('numbers').append(lap);
+    return { r, dots, bits, rowLabel, cells, note, lapLabel, time, facts, shown: '' };
+  });
+}
+
+function updatePanels() {
+  for (const view of views) {
+    const r = view.r, run = r.run, i = r.step;
+    const stepsDone = Math.min(Math.floor(state.seconds / DT), r.steps);
+    const key = `${i}|${stepsDone}|${r.done}`;
+    if (key === view.shown) continue;
+    view.shown = key;
+
+    r.readings.forEach((on, k) => view.dots[k].classList.toggle('on', !!on));
+    view.bits.textContent = r.readings.join('');
+    const s = run.situations[i];
+    view.rowLabel.textContent = `Row ${s} of its table`;
+    run.table[s].forEach((value, k) => {
+      view.cells[k].value.textContent = value.toFixed(2);
+      view.cells[k].cell.classList.toggle('best', k === run.actions[i]);
+    });
+    // With two decimals the best two can look the same: say so instead of showing a tie.
+    const shownValues = run.table[s].map(value => value.toFixed(2)).sort((x, y) => y - x);
+    view.note.textContent = r.done ? 'lap done: this is the last thing it saw' : shownValues[0] === shownValues[1] ? 'almost a tie: the biggest still wins' : 'it picks the biggest';
+
+    view.lapLabel.textContent = `${run.name} · ${r.done ? 'lap done' : 'running'}`;
+    view.time.textContent = `${(stepsDone * DT).toFixed(1)} s`;
+    const covered = stepsDone ? run.covered[stepsDone - 1] : 0;
+    const straight = stepsDone ? r.straightSoFar[stepsDone] / stepsDone : 0;
+    const lines = [`track covered ${Math.round(covered * 100)}%`, `straight in ${Math.round(straight * 100)}% of its steps`];
+    if (views.length === 1) lines.push(`tightest curve ${DATA.tightest.toFixed(0)} cm`);
+    view.facts.replaceChildren(...lines.flatMap((line, k) => k ? [make('br'), line] : [line]));
+  }
+}
+
+// ---------- the loop ----------
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (state.camera === 'above') enterCamera();
+}
+window.addEventListener('resize', resize);
+
+const clock = new THREE.Clock();
+const before = new THREE.Vector3(), move = new THREE.Vector3(), want = new THREE.Vector3(), look = new THREE.Vector3();
+let lookNow = null;
+
+function frame() {
+  const real = Math.min(clock.getDelta(), 0.1);
+  const elapsed = real * state.speed;
+  const visible = runners.filter(r => r.robot.group.visible);
+  const longest = Math.max(...visible.map(r => r.steps)) * DT;
+
+  if (state.seconds >= longest) {
+    // Everybody finished: wait three seconds and start again.
+    state.hold += real;
+    if (state.hold > 3) { state.seconds = 0; state.hold = 0; }
+  } else {
+    state.seconds = Math.min(state.seconds + elapsed, longest);
+  }
+
+  before.copy(focus().position);
+  for (const r of runners) r.place(state.seconds, state.seconds >= longest ? 0 : elapsed);
+  const p = focus().position, h = focus().heading;
+  move.copy(p).sub(before);
+  if (move.length() > 20) { enterCamera(); lookNow = null; move.set(0, 0, 0); }  // it jumped back to the start
+
+  if (state.camera === 'follow') {
+    camera.position.add(move);
+    orbit.target.add(move);
+    orbit.update();
+  } else if (state.camera === 'behind') {
+    const ease = 1 - Math.exp(-real * 5);
+    want.set(p.x - Math.cos(h) * 48, 34, p.z + Math.sin(h) * 48);
+    look.set(p.x + Math.cos(h) * 16, 0, p.z - Math.sin(h) * 16);
+    if (!lookNow) { lookNow = look.clone(); camera.position.copy(want); }
+    camera.position.lerp(want, ease);
+    lookNow.lerp(look, ease);
+    camera.lookAt(lookNow);
+  }
+  if (state.camera !== 'behind') lookNow = null;
+
+  sun.position.copy(p).add(SUN_OFFSET);
+  sun.target.position.copy(p);
+  updatePanels();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { state.speed = 0; document.querySelector('#speeds button').click(); }
+applyRobots();
+resize();
+enterCamera();
+window.sceneReady = true;
+// For checking the page from outside: where things are right now.
+window.sceneState = () => ({ seconds: state.seconds, robot: state.robot, camera: state.camera, robots: views.map(v => ({ name: v.r.run.name, step: v.r.step, done: v.r.done, readings: v.r.readings.join('') })) });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
