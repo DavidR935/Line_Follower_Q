@@ -6,7 +6,7 @@
 
 ## What it is
 
-A simulated robot with two wheels and a bar of 5 sensors. Each sensor only answers "I see the line" or "I don't". The robot starts by moving at random and loses the line in a few steps. After thousands of attempts it follows the line on tracks it has never seen.
+A simulated robot with two wheels and a bar of 5 sensors. Each sensor only answers "I see the line" or "I don't". The robot starts by moving at random and loses the line in a few steps. After a few attempts it follows the line on tracks it has never seen.
 
 It learns with tabular Q-learning: a table with one row per situation and one column per action. No neural network.
 

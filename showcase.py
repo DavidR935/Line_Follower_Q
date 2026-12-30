@@ -45,13 +45,17 @@ TEXT = ["Segoe UI", "DejaVu Sans"]
 W, H = 1000, 760  # the picture, in pixels
 
 
-def hard_track(n=600):
-    """A closed track with bigger and faster waves than the ones of `make_line`."""
-    rng = np.random.default_rng(0)
+def hard_track(n=600, waves=(2, 3, 5, 7), sizes=(10, 8, 6, 4), seed=0):
+    """A closed track with bigger and faster waves than the ones of `make_line`.
+
+    With the default values it is the track of the animation. `hard_check.py`
+    also uses other values to make an even tighter one.
+    """
+    rng = np.random.default_rng(seed)
     angles = np.linspace(0, 2 * np.pi, n, endpoint=False)
     radius = np.full(n, 60.0)
-    for waves, size in zip((2, 3, 5, 7), (10, 8, 6, 4)):
-        radius += size * np.cos(waves * angles + rng.uniform(0, 2 * np.pi))
+    for wave, size in zip(waves, sizes):
+        radius += size * np.cos(wave * angles + rng.uniform(0, 2 * np.pi))
     return np.column_stack([radius * np.cos(angles), radius * np.sin(angles)])
 
 
@@ -63,18 +67,20 @@ def tightest_curve(line):
     return float(np.min(np.linalg.norm(d1, axis=1) ** 3 / cross))
 
 
-def record_lap(table, track):
-    """One lap without exploring, from the first point of the track.
+def record_lap(table, track, start=0, direction=1):
+    """One lap without exploring, from point number `start` of the track.
 
+    `direction` is 1 to follow the points in order and -1 to go the other way.
     It does not use `run_attempt` because a lap here is longer than MAX_STEPS.
     Returns a list with one (x, y, angle, action, covered) per step, where
-    `covered` is the part of the track done so far, from 0 to 1.
+    `covered` is the part of the track done so far, from 0 to 1. If the robot
+    loses the line the list ends there, with `covered` below 1.
     """
     n = len(track)
-    dx, dy = track[1] - track[0]
-    x, y, angle = track[0][0], track[0][1], np.arctan2(dy, dx)
+    dx, dy = track[(start + direction) % n] - track[start]
+    x, y, angle = track[start][0], track[start][1], np.arctan2(dy, dx)
     readings = read_sensors(x, y, angle, track)
-    nearest, points_done = 0, 0
+    nearest, points_done = start, 0
     moments = []
     for _ in range(MAX_LAP_STEPS):
         action = best_action(table, situation(readings))
@@ -83,7 +89,7 @@ def record_lap(table, track):
             break
         # How many points of the track it moved forward in this step.
         now = int(np.argmin(np.linalg.norm(track - (x, y), axis=1)))
-        points_done += (now - nearest + n // 2) % n - n // 2
+        points_done += direction * ((now - nearest + n // 2) % n - n // 2)
         nearest = now
         moments.append((x, y, angle, action, min(points_done / n, 1.0)))
         if points_done >= n:

@@ -59,10 +59,18 @@ if __name__ == "__main__":
         print(f"{seed:>5}{sum(history):>16}{seconds:>10.0f} s{np.mean(all_steps):>21.1f}{completed:>8}/{len(new_lines)}{centered:>10.0%}")
     curves = np.array(curves)
 
+    reached = sum(steps >= MAX_STEPS for steps in random_steps)
     print(f"\nRandom robot: {np.mean(random_steps):.1f} steps on average, on the same {len(new_lines)} tracks")
+    print(f"Random robot: {reached} of {len(random_steps)} attempts reach the end")
     print("Average steps after each number of attempts:")
     for checkpoint, value in zip(CHECKPOINTS, curves.mean(axis=0)):
         print(f"  {checkpoint:>3} attempts: {value:6.1f}")
+
+    # How much of the table the robot really uses, and its row for "tape in the middle".
+    used = [int(np.any(table != 0, axis=1).sum()) for table in tables]
+    left, straight, right = tables[0][4]
+    print(f"\nRows of the table that changed, of {len(tables[0])}: {min(used)} to {max(used)} in each robot")
+    print(f"First robot, row 4 (it sees 00100): left {left:.2f}, straight {straight:.2f}, right {right:.2f}")
 
     track = new_lines[0]
     fig, (before, after, curve) = plt.subplots(1, 3, figsize=(18, 6))

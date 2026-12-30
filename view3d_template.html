@@ -431,7 +431,7 @@ function buildViews() {
 
     const block = make('div', 'robot');
     const who = make('div', 'who');
-    who.append(chip(), make('span', 'label', `${r.run.name} sees · its left to its right`));
+    who.append(chip(), make('span', 'label', `${r.run.name} sees · left to right`));
     const sees = make('div', 'sees');
     const dots = DATA.sensorOffsets.map(() => make('div', 'sensor'));
     const bits = make('div', 'bits');
