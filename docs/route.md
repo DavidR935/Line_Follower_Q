@@ -1,0 +1,38 @@
+# Project route
+
+**Goal:** understand and build a line-following robot that learns by itself with a Q-table, and publish it with results from our own runs.
+
+**How we work:** one stage at a time. In each stage: understand the idea, see a worked example with numbers, write the key piece, run the test, look at the result and explain it in our own words. Each stage ends in a commit.
+
+## What it is
+
+A simulated robot with two wheels and a bar of 5 sensors. Each sensor only answers "I see the line" or "I don't". The robot starts by moving at random and loses the line in a few steps. After thousands of attempts it follows the line on tracks it has never seen.
+
+It learns with tabular Q-learning: a table with one row per situation and one column per action. No neural network.
+
+## Decisions
+
+- Python with NumPy; Matplotlib only for drawing; pytest for the checks.
+- Distances in centimeters. The track is a closed line: a circle of radius 60 plus three waves. The tape is 2 cm wide.
+- The robot sees 5 sensors of 0 or 1, so at most 32 situations.
+- It is trained on some tracks and measured on different ones.
+- We publish the numbers that come out of this code, with fixed seeds.
+- Reward values, speeds and the number of attempts are decided in their own stage and written here when they are.
+
+## Stages
+
+| # | Key piece | Checked with |
+|---|---|---|
+| 1 | The line: `distance_to_segment(p, a, b)` and `on_line(p, line)` | Points with a known answer, and a drawing |
+| 2 | The robot: two wheels, moving forward and turning | Equal wheels go straight; different wheels turn |
+| 3 | The sensors: 5 readings of 0 or 1, turned into a situation number | A case with a known reading |
+| 4 | The attempt: reward, when the line is lost, and the random robot as a starting point | How many steps it lasts without learning |
+| 5 | The Q-table: explore or exploit, and the update line | A 2-situation table worked out by hand |
+| 6 | Train and measure: learning curve and new tracks | Several seeds, tracks it has not seen |
+| 7 | Our own experiment, the animation and the final README | 3 sensors, 5 sensors, and 5 with memory of the last side |
+
+Optional extra: export the table to a `.h` file to load it on a real ESP32.
+
+## Out of scope
+
+The physical robot, crossing lines, variable speed and neural networks.
