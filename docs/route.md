@@ -24,6 +24,7 @@ It learns with tabular Q-learning: a table with one row per situation and one co
 - The table has 32 rows (situations) and 3 columns (actions) and starts full of zeros. After every step one number is corrected with ALPHA = 0.1 and GAMMA = 0.95. When the line is lost, the future counts as 0.
 - It is trained on 4 tracks and measured on 50 different ones, without exploring.
 - A training is 30 attempts. Exploring starts at 1 (everything at random), goes down in a straight line during the first 60% of the attempts and stays at 0.01. We chose 30 after seeing that the robot already follows the line after about 6.
+- Our own experiment is a bonus for going straight. The trained robot of stage 6 follows the line but never goes straight, so we add a small extra reward every time it chooses that action and measure what changes. The first idea was to compare 3 sensors, 5 sensors and 5 with memory of the last side; a test run showed that all three follow almost every track, so there was nothing to compare.
 - We publish the numbers that come out of this code, with fixed seeds.
 - Reward values, speeds and the number of attempts are decided in their own stage and written here when they are.
 
@@ -37,7 +38,7 @@ It learns with tabular Q-learning: a table with one row per situation and one co
 | 4 | The attempt: reward, when the line is lost, and the random robot as a starting point | How many steps it lasts without learning |
 | 5 | The Q-table: explore or exploit, and the update line | A 2-situation table worked out by hand |
 | 6 | Train and measure: learning curve and new tracks | Several seeds, tracks it has not seen |
-| 7 | Our own experiment, the animation and the final README | 3 sensors, 5 sensors, and 5 with memory of the last side |
+| 7 | Our own experiment, the animation and the final README | A bonus for going straight: five sizes, with 30 and with 100 attempts |
 
 Optional extra: export the table to a `.h` file to load it on a real ESP32.
 

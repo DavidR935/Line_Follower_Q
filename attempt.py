@@ -17,6 +17,7 @@ ACTIONS = [
     (20.0, 20.0),  # 1: go straight
     (20.0, 8.0),  # 2: turn right
 ]
+STRAIGHT = 1  # the position of "go straight" in ACTIONS
 LOST_DISTANCE = 8.0  # the line is lost when the middle of the bar is farther than this
 LOST_REWARD = -10.0
 MAX_STEPS = 500
@@ -39,7 +40,7 @@ def start_position(line, rng):
     return x, y, along + rng.uniform(-0.2, 0.2)
 
 
-def reward(readings, lost):
+def reward(readings, lost, action=None, straight_bonus=0.0):
     """How good the step was, as a number.
 
     - LOST_REWARD if the robot lost the line.
@@ -47,13 +48,21 @@ def reward(readings, lost):
     - 0 in any other case.
 
     The middle sensor is at position `len(readings) // 2`.
+
+    Stage 7 adds two parameters, `action=None` and `straight_bonus=0.0`.
+    If the robot is not lost and `action` is STRAIGHT, `straight_bonus` is
+    added to the reward. With the default values nothing changes.
     """
     
     if lost:
         return LOST_REWARD
     if readings[len(readings) // 2] == 1:
-        return 1
-    return 0
+        r = 1
+    else:
+        r = 0
+    if action == STRAIGHT:
+        r += straight_bonus
+    return r
 
 
 
@@ -68,7 +77,7 @@ def is_lost(x, y, angle, line):
     return distance_to_line(middle_sensor, line) > LOST_DISTANCE
 
 
-def step(x, y, angle, action, line):
+def step(x, y, angle, action, line, straight_bonus=0.0):
     """One step of the attempt: do `action` and see what happened.
 
     `action` is 0, 1 or 2: a position in ACTIONS.
@@ -79,12 +88,15 @@ def step(x, y, angle, action, line):
       3. Read the sensors at the new place.
       4. Check if it is lost.
       5. Return x, y, angle, readings, the reward and lost, in that order.
+
+    Stage 7 adds the parameter `straight_bonus=0.0`. It is passed on to
+    `reward`, together with `action`.
     """
     left, right = ACTIONS[action]
     x, y, angle = move(x, y, angle, left, right)
     readings = read_sensors(x, y, angle, line)
     lost = is_lost(x, y, angle, line)
-    return x, y, angle, readings, reward(readings, lost), lost
+    return x, y, angle, readings, reward(readings, lost, action=action, straight_bonus=straight_bonus), lost
 
 
 

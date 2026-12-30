@@ -45,7 +45,7 @@ def epsilon_for(attempt, n_attempts):
     return max(epsilon, EPSILON_END)
 
 
-def learning_attempt(table, line, start, epsilon, rng):
+def learning_attempt(table, line, start, epsilon, rng, straight_bonus=0.0):
     """One attempt in which the robot learns. Returns how many steps it lasted.
 
     It is the loop of `run_attempt` with two changes: the action comes from
@@ -61,13 +61,15 @@ def learning_attempt(table, line, start, epsilon, rng):
       4. update(table, s, action, r, s2, lost)
       5. s = s2, and add 1 to `steps`.
       6. Stop if it is lost.
+
+    Stage 7 adds the parameter `straight_bonus=0.0`. It is passed on to `step`.
     """
     x, y, angle = start
     s = situation(read_sensors(x, y, angle, line))
     steps = 0
     while steps < MAX_STEPS:
         action = choose_action(table, s, epsilon, rng)
-        x, y, angle, readings, r, lost = step(x, y, angle, action, line)
+        x, y, angle, readings, r, lost = step(x, y, angle, action, line, straight_bonus=straight_bonus)
         s2 = situation(readings)
         update(table, s, action, r, s2, lost)
         s = s2
@@ -77,7 +79,7 @@ def learning_attempt(table, line, start, epsilon, rng):
     return steps
 
 
-def train(lines, n_attempts, rng, snapshot_at=()):
+def train(lines, n_attempts, rng, snapshot_at=(), straight_bonus=0.0):
     """Trains a new table with `n_attempts` attempts.
 
     `lines` are the training tracks; attempt number i uses track i % len(lines).
@@ -94,6 +96,9 @@ def train(lines, n_attempts, rng, snapshot_at=()):
          to `history`.
 
     Returns (table, history, snapshots).
+
+    Stage 7 adds the parameter `straight_bonus=0.0`. It is passed on to
+    `learning_attempt`.
     """
     table = new_table()
     history = []
@@ -103,7 +108,7 @@ def train(lines, n_attempts, rng, snapshot_at=()):
             snapshots[attempt] = table.copy()
         line = lines[attempt % len(lines)]
         epsilon = epsilon_for(attempt, n_attempts)
-        steps = learning_attempt(table, line, start_position(line, rng), epsilon, rng)
+        steps = learning_attempt(table, line, start_position(line, rng), epsilon, rng, straight_bonus=straight_bonus)
         history.append(steps)
     return table, history, snapshots
 
